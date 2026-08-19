@@ -322,17 +322,7 @@ func (s *Service) moveMeasurementJob(ctx context.Context, meta RequestMeta, id s
 		if err != nil {
 			return err
 		}
-		if next == domain.MeasurementJobCompleted {
-			stateOnly, ok := tx.(interface {
-				MoveMeasurementJobStateOnly(context.Context, string, domain.MeasurementJobStatus, int64, time.Time) error
-			})
-			if !ok {
-				return fmt.Errorf("task state repository unavailable")
-			}
-			if err := stateOnly.MoveMeasurementJobStateOnly(ctx, id, updated.Status, version, s.now()); err != nil {
-				return err
-			}
-		} else if err := tx.MoveMeasurementJob(ctx, id, updated.Status, version, s.now()); err != nil {
+		if err := tx.MoveMeasurementJob(ctx, id, updated.Status, version, s.now()); err != nil {
 			return err
 		}
 		return tx.WriteAudit(ctx, audit(meta, "chip_lot_task", id, action, "success", nil))
