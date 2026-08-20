@@ -322,17 +322,13 @@ func (s *Service) moveMeasurementJob(ctx context.Context, meta RequestMeta, id s
 		if err != nil {
 			return err
 		}
-		if next == domain.MeasurementJobCompleted {
-			stateOnly, ok := tx.(interface {
-				MoveMeasurementJobStateOnly(context.Context, string, domain.MeasurementJobStatus, int64, time.Time) error
-			})
-			if !ok {
-				return fmt.Errorf("task state repository unavailable")
-			}
-			if err := stateOnly.MoveMeasurementJobStateOnly(ctx, id, updated.Status, version, s.now()); err != nil {
-				return err
-			}
-		} else if err := tx.MoveMeasurementJob(ctx, id, updated.Status, version, s.now()); err != nil {
+		// MoveMeasurementJob performs the task status transition and, for the
+		// completed case, the chip_lot completed_cycles increment in a single
+		// statement guarded by completed_cycles < required_cycles and the task
+		// version. A capacity or version conflict yields ErrConflict, which
+		// rolls back the whole transaction (including the audit below) so the
+		// task completion, batch count and audit stay in sync.
+		if err := tx.MoveMeasurementJob(ctx, id, updated.Status, version, s.now()); err != nil {
 			return err
 		}
 		return tx.WriteAudit(ctx, audit(meta, "chip_lot_task", id, action, "success", nil))

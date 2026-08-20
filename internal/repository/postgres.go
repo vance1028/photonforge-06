@@ -202,25 +202,6 @@ func getMeasurementJob(ctx context.Context, q sqler, id string) (domain.Measurem
 	return s, nil
 }
 
-func (p *Postgres) MoveMeasurementJobStateOnly(ctx context.Context, id string, status domain.MeasurementJobStatus, version int64, now time.Time) error {
-	return moveMeasurementJobStateOnly(ctx, p.pool, id, status, version, now)
-}
-
-func (t *transaction) MoveMeasurementJobStateOnly(ctx context.Context, id string, status domain.MeasurementJobStatus, version int64, now time.Time) error {
-	return moveMeasurementJobStateOnly(ctx, t.tx, id, status, version, now)
-}
-
-func moveMeasurementJobStateOnly(ctx context.Context, q sqler, id string, status domain.MeasurementJobStatus, version int64, now time.Time) error {
-	result, err := q.Exec(ctx, `UPDATE measurement_jobs SET status=$1,version=version+1,completed_at=CASE WHEN $1='completed' THEN $2 ELSE completed_at END WHERE id=$3 AND version=$4`, status, now, id, version)
-	if err != nil {
-		return fmt.Errorf("move task state: %w", err)
-	}
-	if result.RowsAffected() != 1 {
-		return domain.ErrConflict
-	}
-	return nil
-}
-
 func moveMeasurementJob(ctx context.Context, q sqler, id string, status domain.MeasurementJobStatus, version int64, now time.Time) error {
 	if status == domain.MeasurementJobCompleted {
 		result, err := q.Exec(ctx, `WITH eligible_chip_lot AS (
